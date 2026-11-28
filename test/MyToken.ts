@@ -9,19 +9,11 @@ describe("My Token", () => {
     let signers: HardhatEthersSigner[];
     beforeEach("should deploy", async () => {
         signers = await hre.ethers.getSigners();
-
-        const managers = [
-            signers[0].address,
-            signers[1].address,
-            signers[2].address
-        ]
-
         myTokenC = await hre.ethers.deployContract("MyToken", [
             "MyToken",
             "MT",
             DECIMALS,
             MINTING_AMOUNT,
-            managers
         ]); 
     });
     describe("Basic state value check", () =>{
@@ -40,16 +32,18 @@ describe("My Token", () => {
     });
     
     describe("Mint", () => {
-        it("should return 1MT balance for signer 0", async () => {
+        it("should return initial supply + 1MT balance for signer 0", async () => {
         const signer0 = signers[0];
-        expect(await myTokenC.balanceOf(signer0)).equal(MINTING_AMOUNT * 10n ** DECIMALS);
+        const oneMt = hre.ethers.parseUnits("1", DECIMALS);
+        await myTokenC.mint(oneMt, signer0.address);
+        expect(await myTokenC.balanceOf(signer0)).equal(MINTING_AMOUNT * 10n ** DECIMALS + oneMt);
         });
 
         it("should return or revert when minting infinitly", async () => {
             const hacker = signers[3];
             const mintingAgainAmount = hre.ethers.parseUnits("10000", DECIMALS);
             await expect(myTokenC.connect(hacker).mint(mintingAgainAmount, hacker.address)
-            ).to.be.revertedWith("You are not a manager");
+            ).to.be.revertedWith("You are not authorized to manage this contract");
         })
     })
     describe("Transfer", () => {

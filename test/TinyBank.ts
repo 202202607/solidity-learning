@@ -11,23 +11,23 @@ describe("TinyBank", () => {
     beforeEach(async () => {
         signers = await hre.ethers.getSigners();
 
-        const managers = [
-            signers[0].address,
-            signers[1].address,
-            signers[2].address
-        ]
+        // const managers = [
+        //     signers[0].address,
+        //     signers[1].address,
+        //     signers[2].address
+        // ]
 
         myTokenC = await hre.ethers.deployContract("MyToken", [
             "MyToken",
             "MT",
             DECIMALS,
             MINTING_AMOUNT,
-            managers
+            // managers
         ]);
 
         tinyBankC = await hre.ethers.deployContract("TinyBank", [
             await myTokenC.getAddress(),
-            managers,
+            // managers,
         ]);
         await myTokenC.setManager(await tinyBankC.getAddress());
     });
@@ -47,7 +47,9 @@ describe("TinyBank", () => {
             const signer0 = signers[0];
             const stakingAmount = hre.ethers.parseUnits("50", DECIMALS);
             await myTokenC.approve(await tinyBankC.getAddress(), stakingAmount);
-            await tinyBankC.stake(stakingAmount);
+            await expect(tinyBankC.stake(stakingAmount))
+                .to.emit(tinyBankC, "Staked")
+                .withArgs(signer0.address, stakingAmount);
             expect(await tinyBankC.staked(signer0.address)).equal(stakingAmount);
             expect(await tinyBankC.totalStaked()).equal(stakingAmount);
             expect(await myTokenC.balanceOf(tinyBankC)).equal(
@@ -61,7 +63,9 @@ describe("TinyBank", () => {
                 const stakingAmount = hre.ethers.parseUnits("50", DECIMALS);
                 await myTokenC.approve(await tinyBankC.getAddress(), stakingAmount);
                 await tinyBankC.stake(stakingAmount);
-                await tinyBankC.withdraw(stakingAmount);
+                await expect(tinyBankC.withdraw(stakingAmount))
+                    .to.emit(tinyBankC, "Withdraw")
+                    .withArgs(stakingAmount, signer0.address);
                 expect(await tinyBankC.staked(signer0.address)).equal(0);
             });
         });
@@ -90,11 +94,11 @@ describe("TinyBank", () => {
             const hacker = signers[3];
             const rewardToChange = hre.ethers.parseUnits("10000", DECIMALS);
             await expect(tinyBankC.connect(hacker).setRewardPerBlock(rewardToChange)
-            ).to.be.revertedWith("You are not a manager");
+            ).to.be.revertedWith("You are not authorized to manage this contract");
         });
     });
     
-    describe("setRewardPerBlock", () => {
+    describe("SetRewardPerBlock", () => {
         const amount = 100n;
 
         it("should revert when caller is not a manager", async () => {
@@ -102,7 +106,7 @@ describe("TinyBank", () => {
 
             await expect(
                 tinyBankC.connect(hacker).setRewardPerBlock(amount)
-            ).to.be.revertedWith("You are not a manager");
+            ).to.be.revertedWith("You are not authorized to manage this contract");
         });
 
         it("should revert when not all managers confirmed", async () => {
